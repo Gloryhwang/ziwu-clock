@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05080c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="子午流注 · 深色纯壁纸模式（竖版全面屏）">
+<title>子午流注 · 深色纯壁纸模式</title>
+<style>
+/* ============ 深色纯壁纸 · 设计令牌 ============ */
+:root{
+  --void:#05080c;             /* 玄黑（OLED 友好） */
+  --ink:#0a1622;              /* 黛蓝微光 */
+  --gold:#c9ad7e;             /* 鎏金 */
+  --gold-bright:#e8d5a8;      /* 亮金 */
+  --gold-faint:rgba(201,173,126,.34);
+  --paper:#c8bfa9;            /* 纸白（降饱和） */
+  --paper-dim:rgba(200,191,169,.42);
+  --celadon:#6d9480;          /* 青瓷（暗） */
+  --cinnabar:#a04a3a;         /* 朱砂（暗） */
+  --dur:.5s;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  position:fixed;inset:0;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 30%,var(--ink) 0%,var(--void) 68%);
+  font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif;
+  color:var(--paper);user-select:none;-webkit-user-select:none;touch-action:manipulation;
+}
+canvas#stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* ============ 布局：上(时间) / 中(避让图标) / 下(罗盘+提示) ============ */
+#app{
+  position:relative;z-index:2;height:100vh;height:100dvh;
+  display:flex;flex-direction:column;align-items:center;
+  padding:calc(env(safe-area-inset-top,0px) + 3.2vh) 20px calc(env(safe-area-inset-bottom,0px) + 2.2vh);
+}
+.top{display:flex;flex-direction:column;align-items:center;gap:6px}
+#dateLine{
+  font-size:11px;letter-spacing:.28em;color:var(--paper-dim);
+}
+#timeLine{
+  display:flex;align-items:baseline;gap:6px;
+  font-weight:100;font-size:clamp(38px,10.5vw,52px);line-height:1;
+  color:var(--gold-bright);letter-spacing:.1em;
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 0 22px rgba(201,173,126,.22);
+}
+#secWrap{font-size:.36em;letter-spacing:.06em;color:var(--gold-faint)}
+#secWrap .colon{animation:blink 2s steps(2,start) infinite}
+@keyframes blink{0%,55%{opacity:1}56%,100%{opacity:0}}
+
+.spacer{flex:1 1 auto}
+
+.bottom{display:flex;flex-direction:column;align-items:center;gap:12px}
+#compass{
+  position:relative;display:block;
+  width:min(62vw,36vh,270px);height:min(62vw,36vh,270px);
+}
+#needleG{transition:transform 1s linear;transform-box:view-box;transform-origin:50% 50%}
+.sector{fill:rgba(201,173,126,.04);transition:fill .6s}
+.sector.active{fill:url(#gSector);animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.92}50%{opacity:.58}}
+.fade-swap{transition:opacity var(--dur) ease,transform var(--dur) ease}
+.fade-swap.leaving{opacity:0;transform:translateY(5px)}
+
+/* ============ 提示区（点击轮换） ============ */
+#tips{display:flex;flex-direction:column;align-items:center;gap:7px;
+  padding:6px 18px 10px;cursor:pointer}
+#mainTip{font-size:13px;letter-spacing:.24em;color:var(--gold)}
+#mainTip .sep{color:var(--gold-faint);margin:0 .55em}
+#subTip{
+  font-size:12px;letter-spacing:.14em;color:var(--paper-dim);
+  display:flex;align-items:center;gap:7px;transition:color .5s;
+}
+#subTip .gem{font-size:9px;color:var(--gold-faint);transition:color .5s}
+#subTip.is-do{color:var(--celadon)}
+#subTip.is-do .gem{color:var(--celadon)}
+#subTip.is-dont{color:var(--cinnabar)}
+#subTip.is-dont .gem{color:var(--cinnabar)}
+#hintTap{
+  margin-top:2px;font-size:9px;letter-spacing:.42em;color:rgba(200,191,169,.20);
+}
+/* 罗盘后的极淡光晕 */
+.halo{
+  position:absolute;left:50%;bottom:9vh;transform:translateX(-50%);
+  width:min(84vw,52vh);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,173,126,.055) 0%,rgba(201,173,126,.02) 40%,transparent 65%);
+  pointer-events:none;z-index:1;
+}
+@media (prefers-reduced-motion:reduce){
+  #secWrap .colon{animation:none}
+  .sector.active{animation:none}
+}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="halo"></div>
+<div id="app">
+  <div class="top">
+    <div id="dateLine">—</div>
+    <div id="timeLine"><span id="timeText">--:--</span><span id="secWrap"><span class="colon">:</span><span id="secText">--</span></span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <svg id="compass" viewBox="0 0 360 360" aria-hidden="true"></svg>
+    <div id="tips" title="点击切换提示">
+      <div id="mainTip" class="fade-swap">—</div>
+      <div id="subTip" class="fade-swap"><span class="gem">◈</span><span id="subText">—</span></div>
+      <div id="hintTap">轻触轮换</div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= 子午流注 · 十二时辰数据 ================= */
+const SHICHEN=[
+  {dz:'子',alias:'夜半',start:23,meridian:'胆经当令',wx:'木',color:'#6d9480',motto:'子时睡得足，黑眼圈不露',do:'深睡入眠 · 胆气升发',dont:'熬夜刷屏 · 进食宵夜'},
+  {dz:'丑',alias:'鸡鸣',start:1,meridian:'肝经当令',wx:'木',color:'#6d9480',motto:'丑时不睡晚，脸上不长斑',do:'熟睡养血 · 静息安神',dont:'思虑纷扰 · 饮酒纵欲'},
+  {dz:'寅',alias:'平旦',start:3,meridian:'肺经当令',wx:'金',color:'#a8b2b8',motto:'寅时梦深处，肺气自舒张',do:'深睡养肺 · 呼吸绵长',dont:'晨练过早 · 情绪悲忧'},
+  {dz:'卯',alias:'日出',start:5,meridian:'大肠经当令',wx:'金',color:'#a8b2b8',motto:'卯时大肠蠕，渣滓出体肤',do:'温水润肠 · 晨起如厕',dont:'赖床贪睡 · 空腹浓茶'},
+  {dz:'辰',alias:'食时',start:7,meridian:'胃经当令',wx:'土',color:'#b3925e',motto:'辰时吃早餐，营养身体安',do:'热食早餐 · 从容用餐',dont:'寒凉冷饮 · 匆忙奔波'},
+  {dz:'巳',alias:'隅中',start:9,meridian:'脾经当令',wx:'土',color:'#b3925e',motto:'巳时脾经旺，造血身体壮',do:'专注做事 · 适度舒展',dont:'久坐不动 · 思虑过度'},
+  {dz:'午',alias:'日中',start:11,meridian:'心经当令',wx:'火',color:'#a04a3a',motto:'午时一小憩，安神养精气',do:'小憩片刻 · 静养心神',dont:'剧烈运动 · 动怒争执'},
+  {dz:'未',alias:'日昳',start:13,meridian:'小肠经当令',wx:'火',color:'#a04a3a',motto:'未时分清浊，饮水能降火',do:'细嚼慢咽 · 多饮温水',dont:'暴饮暴食 · 贪食生冷'},
+  {dz:'申',alias:'晡时',start:15,meridian:'膀胱经当令',wx:'水',color:'#5e7f96',motto:'申时津液足，饮水去烦浊',do:'多饮温水 · 运动排汗',dont:'久坐憋尿 · 贪凉吹风'},
+  {dz:'酉',alias:'日入',start:17,meridian:'肾经当令',wx:'水',color:'#5e7f96',motto:'酉时肾藏精，纳华元气清',do:'晚餐清淡 · 静坐敛气',dont:'饮食过咸 · 劳累过度'},
+  {dz:'戌',alias:'黄昏',start:19,meridian:'心包经当令',wx:'火',color:'#a04a3a',motto:'戌时护心脏，减压心舒畅',do:'散步谈心 · 舒缓心情',dont:'剧烈运动 · 大喜大怒'},
+  {dz:'亥',alias:'人定',start:21,meridian:'三焦经当令',wx:'火',color:'#a04a3a',motto:'亥时百脉通，养身养娇容',do:'温水泡脚 · 安然入睡',dont:'宵夜贪食 · 情绪激动'}
+];
+const GAN='甲乙丙丁戊己庚辛壬癸',ZHI='子丑寅卯辰巳午未申酉戌亥',SX='鼠牛虎兔龙蛇马羊猴鸡狗猪';
+const CHUNJIE={2020:'1-25',2021:'2-12',2022:'2-1',2023:'1-22',2024:'2-10',2025:'1-29',2026:'2-17',2027:'2-6',2028:'1-26',2029:'2-13',2030:'2-3',2031:'1-23',2032:'2-11',2033:'1-31',2034:'2-19',2035:'2-8',2036:'1-28',2037:'2-15',2038:'2-4',2039:'1-24',2040:'2-12'};
+function ganzhiYear(y,m,d){
+  const cj=CHUNJIE[y];
+  if(cj){const p=cj.split('-');const mc=+p[0],dc=+p[1];if(m<mc||(m===mc&&d<dc))y-=1;}
+  const i=(y-4)%10,j=(y-4)%12;
+  return GAN[i]+ZHI[j]+SX[j]+'年';
+}
+const WEEK=['日','一','二','三','四','五','六'];
+function idxOf(h){return Math.floor(((h+1)%24)/2);}
+function pad(n){return n<10?'0'+n:''+n;}
+const rad=function(a){return (a-90)*Math.PI/180;};
+
+/* ================= 罗盘（纯壁纸极简版） ================= */
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('compass');
+function mk(name,attrs,parent){
+  const el=document.createElementNS(NS,name);
+  for(const k in attrs)el.setAttribute(k,attrs[k]);
+  (parent||svg).appendChild(el);return el;
+}
+const defs=mk('defs',{});
+defs.innerHTML='<radialGradient id="gSector" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(232,213,168,.38)"/><stop offset="100%" stop-color="rgba(201,173,126,.15)"/></linearGradient>'
+  +'<linearGradient id="gNeedle" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(232,213,168,.95)"/><stop offset="100%" stop-color="rgba(201,173,126,.06)"/></linearGradient>'
+  +'<filter id="fGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+function arcPath(r1,r2,a1,a2){
+  const p=function(r,a){return (180+r*Math.cos(rad(a))).toFixed(2)+' '+(180+r*Math.sin(rad(a))).toFixed(2);};
+  return 'M '+p(r2,a1)+' A '+r2+' '+r2+' 0 0 1 '+p(r2,a2)+' L '+p(r1,a2)+' A '+r1+' '+r1+' 0 0 0 '+p(r1,a1)+' Z';
+}
+/* 极简环：外细圈 + 主刻度（去数字，纯壁纸更净） */
+mk('circle',{cx:180,cy:180,r:176,fill:'none',stroke:'rgba(201,173,126,.14)','stroke-width':.7});
+for(let i=0;i<24;i++){
+  const main=i%6===0,a=i*15;
+  mk('line',{x1:180+166*Math.cos(rad(a)),y1:180+166*Math.sin(rad(a)),x2:180+(main?158:162)*Math.cos(rad(a)),y2:180+(main?158:162)*Math.sin(rad(a)),stroke:'rgba(201,173,126,'+(main?.28:.13)+')','stroke-width':main?1:.6});
+}
+/* 十二时辰扇区 + 地支字 */
+const sectorEls=[];
+for(let i=0;i<12;i++){
+  sectorEls.push(mk('path',{d:arcPath(132,164,i*30+165,i*30+195),'class':'sector'}));
+}
+const dzTexts=[];
+for(let i=0;i<12;i++){
+  const a=i*30+180;
+  const t=mk('text',{x:180,y:36,'text-anchor':'middle','font-size':23,fill:'rgba(201,173,126,.46)',transform:'rotate('+a+',180,180)'});
+  t.textContent=SHICHEN[i].dz;dzTexts.push(t);
+}
+/* 时辰内进度弧（针过留痕） */
+function arcLine(r,a1,a2){
+  let span=((a2-a1)%360+360)%360;
+  if(span<0.03)span=0.03;
+  const b=a1+span;
+  const x1=180+r*Math.cos(rad(a1)),y1=180+r*Math.sin(rad(a1));
+  const x2=180+r*Math.cos(rad(b)),y2=180+r*Math.sin(rad(b));
+  return 'M '+x1.toFixed(2)+' '+y1.toFixed(2)+' A '+r+' '+r+' 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2);
+}
+const prog=mk('path',{d:'',fill:'none',stroke:'rgba(232,213,168,.55)','stroke-width':2.5,'stroke-linecap':'round',id:'progArc'});
+/* 中心：细圈 + 地支大字 + 雅称（无底色，融入夜空） */
+mk('circle',{cx:180,cy:180,r:70,fill:'none',stroke:'rgba(201,173,126,.20)','stroke-width':.8});
+mk('circle',{cx:180,cy:110,r:1.6,fill:'rgba(201,173,126,.5)'});
+const centerG=mk('g',{'class':'fade-swap',id:'centerG'});
+const curDz=mk('text',{x:180,y:184,'text-anchor':'middle','font-size':54,fill:'rgba(232,213,168,.92)',filter:'url(#fGlow)'},centerG);
+const curAlias=mk('text',{x:180,y:214,'text-anchor':'middle','font-size':13,'letter-spacing':5,fill:'rgba(201,173,126,.62)'},centerG);
+/* 指针 */
+const needleG=mk('g',{id:'needleG'});
+mk('path',{d:'M 180 44 L 183.4 76 L 180 106 L 176.6 76 Z',fill:'url(#gNeedle)'},needleG);
+mk('circle',{cx:180,cy:44,r:2.2,fill:'rgba(232,213,168,.9)'},needleG);
+
+/* ================= 状态刷新 ================= */
+function $(id){return document.getElementById(id);}
+const els={time:$('timeText'),sec:$('secText'),date:$('dateLine'),
+  main:$('mainTip'),sub:$('subTip'),subText:$('subText'),center:centerG};
+let lastMin=-1,lastDay=-1,lastIdx=-1,tipMode=0;
+
+function renderShichen(i){
+  const s=SHICHEN[i],end=(s.start+2)%24;
+  els.main.innerHTML=s.dz+'时<span class="sep">·</span>'+s.alias+'<span class="sep">·</span>'+s.meridian;
+  applyTip(i,false);
+  curDz.textContent=s.dz;curAlias.textContent=s.alias;
+  sectorEls.forEach(function(p,k){p.classList.toggle('active',k===i);});
+  dzTexts.forEach(function(t,k){t.setAttribute('fill',k===i?'rgba(232,213,168,.92)':'rgba(201,173,126,.46)');});
+}
+/* 副行轮换：0 口诀 / 1 宜 / 2 忌 */
+function applyTip(i,animate){
+  const s=SHICHEN[i],sub=els.sub;
+  if(animate){els.main.classList.add('leaving');sub.classList.add('leaving');
+    setTimeout(function(){sub.classList.remove('leaving');els.main.classList.remove('leaving');},500);}
+  setTimeout(function(){
+    sub.classList.remove('is-do','is-dont');
+    if(tipMode===0){$('subText').textContent='「'+s.motto+'」';}
+    else if(tipMode===1){sub.classList.add('is-do');$('subText').textContent='宜 '+s.do;}
+    else{$('subText').textContent='忌 '+s.dont;sub.classList.add('is-dont');}
+  },animate?240:0);
+}
+document.getElementById('tips').addEventListener('click',function(){
+  tipMode=(tipMode+1)%3;
+  applyTip(lastIdx<0?idxOf(new Date().getHours()):lastIdx,true);
+});
+
+function tick(){
+  const n=new Date(),h=n.getHours(),m=n.getMinutes(),s=n.getSeconds();
+  if(m!==lastMin){
+    els.time.textContent=pad(h)+':'+pad(m);
+    lastMin=m;
+  }
+  if(n.getDate()!==lastDay){
+    els.date.textContent=n.getFullYear()+'年'+(n.getMonth()+1)+'月'+n.getDate()+'日 · 星期'+WEEK[n.getDay()]+' · '+ganzhiYear(n.getFullYear(),n.getMonth()+1,n.getDate());
+    lastDay=n.getDate();
+  }
+  els.sec.textContent=pad(s);
+  const angle=(h+m/60+s/3600)/24*360+180;
+  needleG.style.transform='rotate('+angle+'deg)';
+  const idx=idxOf(h);
+  prog.setAttribute('d',arcLine(130,idx*30+165,angle));
+  if(idx!==lastIdx){
+    if(lastIdx===-1){renderShichen(idx);}
+    else{els.main.classList.add('leaving');centerG.classList.add('leaving');
+      setTimeout(function(){renderShichen(idx);els.main.classList.remove('leaving');centerG.classList.remove('leaving');},500);}
+    lastIdx=idx;
+  }
+}
+tick();setInterval(tick,1000);
+
+/* ================= 星尘（低密度省电版） ================= */
+const cvs=document.getElementById('stars'),ctx=cvs.getContext('2d');
+let W=0,H=0,DPR=Math.min(window.devicePixelRatio||1,2),raf=null;
+const stars=[];
+function resize(){
+  W=window.innerWidth;H=window.innerHeight;
+  cvs.width=W*DPR;cvs.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const n=Math.min(26,Math.round(W*H/14000));
+  stars.length=0;
+  for(let i=0;i<n;i++){
+    stars.push({x:Math.random()*W,y:Math.random()*H,r:.35+Math.random()*.95,
+      vy:.008+Math.random()*.02,ph:Math.random()*Math.PI*2,sp:.0004+Math.random()*.0007});
+  }
+}
+resize();
+window.addEventListener('resize',function(){resize();});
+function drawStars(t){
+  ctx.clearRect(0,0,W,H);
+  for(let i=0;i<stars.length;i++){
+    const st=stars[i];
+    st.y-=st.vy;if(st.y<-4){st.y=H+4;st.x=Math.random()*W;}
+    const tw=.5+.5*Math.sin(t*st.sp+st.ph);
+    ctx.globalAlpha=.06+.3*tw;
+    ctx.fillStyle='#d9cba6';
+    ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,6.2832);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  raf=requestAnimationFrame(drawStars);
+}
+const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!reduceMotion){raf=requestAnimationFrame(drawStars);}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'){
+    if(!reduceMotion&&!raf)raf=requestAnimationFrame(drawStars);
+    keepAwake();
+  }else if(raf){cancelAnimationFrame(raf);raf=null;}
+});
+
+/* ================= 屏幕常亮 ================= */
+let wakeLock=null;
+function keepAwake(){
+  try{
+    if('wakeLock' in navigator && navigator.wakeLock){
+      navigator.wakeLock.request('screen').then(function(wl){wakeLock=wl;}).catch(function(){});
+    }
+  }catch(e){}
+}
+keepAwake();
+</script>
+</body>
+</html>

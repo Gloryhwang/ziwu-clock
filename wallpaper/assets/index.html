@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a1219">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="子午流注 · 十二时辰养生罗盘动态桌面">
+<title>子午流注 · 十二时辰养生罗盘</title>
+<style>
+/* ============ 国风设计令牌 ============ */
+:root{
+  --ink-night:#0a1219;        /* 玄夜 */
+  --ink-deep:#101e2b;         /* 黛蓝 */
+  --gold:#d9b98a;             /* 鎏金 */
+  --gold-bright:#f2e2bd;      /* 亮金 */
+  --gold-dim:rgba(217,185,138,.45);
+  --cinnabar:#c05746;         /* 朱砂 */
+  --celadon:#8fae9a;          /* 青瓷 */
+  --paper:#ece3cf;            /* 宣纸 */
+  --paper-dim:#9b927d;        /* 纸灰 */
+  --card-bg:rgba(16,28,40,.58);
+  --card-line:rgba(217,185,138,.30);
+  --radius:6px;
+  --dur:.28s;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  position:fixed;inset:0;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% -10%,#152636 0%,var(--ink-deep) 42%,var(--ink-night) 100%);
+  color:var(--paper);
+  font-family:"Songti SC","Noto Serif SC","Noto Serif CJK SC","SimSun",serif;
+  user-select:none;-webkit-user-select:none;
+  touch-action:manipulation;
+}
+/* ============ 背景星野 ============ */
+#stars{position:absolute;inset:0;z-index:0}
+.clouds{position:absolute;left:0;right:0;bottom:0;height:110px;z-index:0;opacity:.9;
+  -webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.9),transparent);
+  mask-image:linear-gradient(to top,rgba(0,0,0,.9),transparent);}
+/* ============ 主布局 ============ */
+#app{
+  position:relative;z-index:1;height:100vh;height:100dvh;
+  display:flex;flex-direction:column;align-items:center;
+  padding:calc(env(safe-area-inset-top) + 14px) 0 calc(env(safe-area-inset-bottom) + 10px);
+}
+header{width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.date-line{font-size:.78rem;color:var(--paper-dim);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.date-line .dot{margin:0 .45em;color:var(--gold-dim)}
+#helpBtn{
+  flex:0 0 auto;width:30px;height:30px;margin-left:10px;border-radius:50%;
+  border:1px solid var(--gold-dim);background:rgba(217,185,138,.06);
+  color:var(--gold);font-size:.85rem;font-family:inherit;line-height:1;cursor:pointer;
+}
+/* ============ 数字时钟 ============ */
+.clock{margin-top:1.2vh;display:flex;align-items:baseline;justify-content:center}
+.clock #timeText{
+  font-size:clamp(3.3rem,15vw,4.6rem);font-weight:200;line-height:1;
+  color:var(--gold-bright);letter-spacing:.04em;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 24px rgba(217,185,138,.28);
+}
+.clock .sec{font-size:clamp(1.1rem,4.6vw,1.5rem);color:var(--gold);opacity:.75;margin-left:.35em;font-variant-numeric:tabular-nums}
+.clock .sec .colon{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:.15}}
+/* ============ 罗盘 ============ */
+.compass-wrap{position:relative;flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+.compass-wrap::before{
+  content:'';position:absolute;width:min(88vw,430px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(217,185,138,.10) 0%,rgba(217,185,138,.04) 38%,transparent 62%);
+  pointer-events:none;
+}
+#compass{position:relative;width:min(80vw,50vh,350px);height:min(80vw,50vh,350px);display:block}
+#needleG{transition:transform 1s linear;transform-box:view-box;transform-origin:50% 50%}
+.sector{fill:rgba(217,185,138,.115);transition:fill .6s}
+.sector.active{fill:url(#gSector);stroke:rgba(242,226,189,.45);stroke-width:1;animation:breathe 4.5s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.95}50%{opacity:.55}}
+.fade-swap{transition:opacity var(--dur) ease,transform var(--dur) ease}
+.fade-swap.leaving{opacity:0;transform:translateY(7px)}
+/* ============ 养生卡片 ============ */
+.info-card{
+  position:relative;width:min(100% - 40px,420px);
+  margin-top:.6vh;padding:16px 18px 14px;
+  background:var(--card-bg);border:1px solid var(--card-line);border-radius:var(--radius);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 8px 28px rgba(0,0,0,.35), inset 0 1px 0 rgba(242,226,189,.08);
+}
+.corner{position:absolute;width:9px;height:9px;border:0 solid rgba(242,226,189,.75)}
+.corner.tl{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.corner.tr{top:-1px;right:-1px;border-width:2px 2px 0 0}
+.corner.bl{bottom:-1px;left:-1px;border-width:0 0 2px 2px}
+.corner.br{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.stamp{
+  position:absolute;top:-13px;right:16px;
+  writing-mode:vertical-rl;padding:7px 5px;border-radius:2px;
+  background:var(--cinnabar);color:#f6ead8;font-size:.72rem;letter-spacing:.18em;line-height:1;
+  box-shadow:0 3px 10px rgba(192,87,70,.4);transform:rotate(-4deg);
+}
+.card-head{display:flex;align-items:center;gap:9px}
+.wuxing-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor}
+.meridian{font-size:1.12rem;color:var(--gold-bright);letter-spacing:.14em}
+.five-tag{
+  margin-left:12px;font-size:.72rem;color:var(--gold);letter-spacing:.1em;
+  border:1px solid var(--gold-dim);border-radius:3px;padding:3px 7px;background:rgba(217,185,138,.07);
+}
+.motto{margin-top:10px;font-size:1rem;color:var(--paper);letter-spacing:.08em}
+.do-dont{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.dd{display:flex;align-items:flex-start;gap:8px;font-size:.86rem;line-height:1.55;color:var(--paper);letter-spacing:.03em}
+.dd .tag{
+  flex:0 0 auto;width:22px;height:22px;border-radius:3px;font-size:.8rem;
+  display:flex;align-items:center;justify-content:center;margin-top:1px;
+}
+.dd.do .tag{border:1px solid var(--celadon);color:var(--celadon);background:rgba(143,174,154,.08)}
+.dd.dont .tag{background:var(--cinnabar);color:#f6ead8;box-shadow:0 2px 8px rgba(192,87,70,.35)}
+.divider{display:flex;align-items:center;gap:10px;margin:12px 0 8px;color:var(--gold-dim)}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(217,185,138,.35),transparent)}
+.divider i{width:5px;height:5px;background:var(--gold-dim);transform:rotate(45deg)}
+.tip{font-size:.82rem;line-height:1.75;color:var(--paper-dim);letter-spacing:.03em}
+/* ============ 底部 ============ */
+footer{margin-top:12px;text-align:center}
+#nextText{font-size:.82rem;color:var(--gold);letter-spacing:.1em}
+.brand{margin-top:6px;font-size:.62rem;color:rgba(155,146,125,.6);letter-spacing:.5em;text-indent:.5em}
+/* ============ 帮助浮层 ============ */
+.help-overlay{
+  position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+  background:rgba(6,11,16,.84);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:0;visibility:hidden;transition:opacity .3s;padding:24px;
+}
+.help-overlay.show{opacity:1;visibility:visible}
+.help-card{
+  width:min(100%,420px);max-height:82vh;overflow:auto;
+  background:#121f2c;border:1px solid var(--card-line);border-radius:8px;padding:22px 20px;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+.help-card h2{font-size:1.05rem;color:var(--gold-bright);letter-spacing:.2em;font-weight:500}
+.help-card h3{margin-top:16px;font-size:.88rem;color:var(--gold);letter-spacing:.08em;font-weight:500}
+.help-card p{margin-top:6px;font-size:.82rem;line-height:1.8;color:var(--paper-dim);letter-spacing:.02em}
+.help-card p b{color:var(--paper);font-weight:500}
+.help-close{
+  margin-top:20px;width:100%;padding:10px;border-radius:4px;cursor:pointer;
+  border:1px solid var(--gold-dim);background:rgba(217,185,138,.08);
+  color:var(--gold);font-family:inherit;font-size:.9rem;letter-spacing:.3em;text-indent:.3em;
+}
+/* ============ 弱动效偏好 ============ */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<svg class="clouds" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M-20,88 Q40,58 92,76 Q122,48 172,64 Q214,38 262,60 Q312,50 362,72 Q392,62 420,78" fill="none" stroke="rgba(217,185,138,.11)" stroke-width="1"/>
+  <path d="M-20,104 Q60,84 132,95 Q202,78 272,92 Q342,82 420,96" fill="none" stroke="rgba(217,185,138,.07)" stroke-width="1"/>
+  <path d="M60,112 Q140,100 220,108 Q310,100 400,110" fill="none" stroke="rgba(217,185,138,.05)" stroke-width="1"/>
+</svg>
+
+<div id="app">
+  <header>
+    <div class="date-line" id="dateLine">—</div>
+    <button id="helpBtn" aria-label="使用说明">？</button>
+  </header>
+
+  <section class="clock" aria-label="当前时间">
+    <span id="timeText">--:--</span><span class="sec"><span class="colon">:</span><span id="secText">--</span></span>
+  </section>
+
+  <section class="compass-wrap" aria-label="子午流注罗盘">
+    <svg id="compass" viewBox="0 0 360 360"></svg>
+  </section>
+
+  <section class="info-card fade-swap" id="infoCard" aria-live="polite">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <span class="stamp">流注</span>
+    <div class="card-head">
+      <span class="wuxing-dot" id="wx_dot"></span>
+      <span class="meridian" id="meridianText">—</span>
+      <span class="five-tag" id="fiveText">—</span>
+    </div>
+    <div class="motto" id="mottoText">—</div>
+    <div class="do-dont">
+      <div class="dd do"><span class="tag">宜</span><span id="doText">—</span></div>
+      <div class="dd dont"><span class="tag">忌</span><span id="dontText">—</span></div>
+    </div>
+    <div class="divider"><i></i></div>
+    <div class="tip" id="tipText">—</div>
+  </section>
+
+  <footer>
+    <div id="nextText">—</div>
+    <div class="brand">子午流注 · 顺时而养</div>
+  </footer>
+</div>
+
+<div class="help-overlay" id="helpOverlay" role="dialog" aria-label="使用说明">
+  <div class="help-card">
+    <h2>子午流注 · 使用说明</h2>
+    <h3>一、添加到桌面（推荐）</h3>
+    <p>用<b>华为浏览器</b>打开本页 → 点右下角菜单 → 选择<b>「添加到桌面」</b>。此后一键直达，全屏沉浸显示。</p>
+    <h3>二、设为真·动态壁纸</h3>
+    <p>在华为应用市场搜索支持<b>「网页动态壁纸 / HTML 壁纸」</b>的工具类应用（如动态壁纸引擎等），将本页设为壁纸来源，即可在桌面直接渲染。</p>
+    <h3>三、屏幕常亮</h3>
+    <p>页面已内置屏幕常亮申请（部分场景需浏览器授权）。作床头钟整夜显示时，建议连接电源。</p>
+    <h3>关于子午流注</h3>
+    <p>中医认为人身气血周流十二经，随十二时辰各有当令之经：应时而动、顺时而养，谓之流注。</p>
+    <button class="help-close" id="helpClose">知道了</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= 十二时辰数据 ================= */
+const SHICHEN=[
+  {dz:'子',alias:'夜半',start:23,meridian:'胆经当令',wx:'木',color:'#8fae9a',motto:'「子时睡得足，黑眼圈不露」',do:'深睡入眠 · 胆气升发',dont:'熬夜刷屏 · 进食宵夜',tip:'子时一阳初生，胆经当令。此刻深睡最养胆气，二十三点前入睡为上策。'},
+  {dz:'丑',alias:'鸡鸣',start:1,meridian:'肝经当令',wx:'木',color:'#8fae9a',motto:'「丑时不睡晚，脸上不长斑」',do:'熟睡养血 · 静息安神',dont:'思虑纷扰 · 饮酒纵欲',tip:'肝藏血，人卧则血归于肝。此刻的一场酣睡，胜过千金补药。'},
+  {dz:'寅',alias:'平旦',start:3,meridian:'肺经当令',wx:'金',color:'#cfd6dc',motto:'「寅时梦深处，肺气自舒张」',do:'深睡养肺 · 呼吸绵长',dont:'晨练过早 · 情绪悲忧',tip:'肺朝百脉，寅时气血重新布散周身，宜在酣梦之中静静度过。'},
+  {dz:'卯',alias:'日出',start:5,meridian:'大肠经当令',wx:'金',color:'#cfd6dc',motto:'「卯时大肠蠕，渣滓出体肤」',do:'温水润肠 · 晨起如厕',dont:'赖床贪睡 · 空腹浓茶',tip:'晨起一杯温开水，顺应大肠经气机，排浊出新，一身轻快。'},
+  {dz:'辰',alias:'食时',start:7,meridian:'胃经当令',wx:'土',color:'#c9a063',motto:'「辰时吃早餐，营养身体安」',do:'热食早餐 · 从容用餐',dont:'寒凉冷饮 · 匆忙奔波',tip:'胃经当令，阳气势盛。此时吃一份温热早餐，最易化生气血。'},
+  {dz:'巳',alias:'隅中',start:9,meridian:'脾经当令',wx:'土',color:'#c9a063',motto:'「巳时脾经旺，造血身体壮」',do:'专注做事 · 适度舒展',dont:'久坐不动 · 思虑过度',tip:'脾主运化，巳时头脑清明，是工作学习的黄金时段。'},
+  {dz:'午',alias:'日中',start:11,meridian:'心经当令',wx:'火',color:'#c05746',motto:'「午时一小憩，安神养精气」',do:'小憩片刻 · 静养心神',dont:'剧烈运动 · 动怒争执',tip:'午时一阴初生，心经当令。闭目养神一刻钟，胜过午后睡一小时。'},
+  {dz:'未',alias:'日昳',start:13,meridian:'小肠经当令',wx:'火',color:'#c05746',motto:'「未时分清浊，饮水能降火」',do:'细嚼慢咽 · 多饮温水',dont:'暴饮暴食 · 贪食生冷',tip:'小肠分清别浊，主受盛化物。午餐宜在未时前食毕，饭后一杯温水。'},
+  {dz:'申',alias:'晡时',start:15,meridian:'膀胱经当令',wx:'水',color:'#6f89a6',motto:'「申时津液足，饮水去烦浊」',do:'多饮温水 · 运动排汗',dont:'久坐憋尿 · 贪凉吹风',tip:'膀胱经主一身之表。申时宜起身活动、小口频饮，微微出汗最宜人。'},
+  {dz:'酉',alias:'日入',start:17,meridian:'肾经当令',wx:'水',color:'#6f89a6',motto:'「酉时肾藏精，纳华元气清」',do:'晚餐清淡 · 静坐敛气',dont:'饮食过咸 · 劳累过度',tip:'肾藏先天之精，酉时宜收宜敛。晚餐七分饱，为一夜休养蓄能。'},
+  {dz:'戌',alias:'黄昏',start:19,meridian:'心包经当令',wx:'火',color:'#c05746',motto:'「戌时护心脏，减压心舒畅」',do:'散步谈心 · 舒缓心情',dont:'剧烈运动 · 大喜大怒',tip:'心包为心之屏障。戌时陪家人散步闲谈，便是最好的养心方。'},
+  {dz:'亥',alias:'人定',start:21,meridian:'三焦经当令',wx:'火',color:'#c05746',motto:'「亥时百脉通，养身养娇容」',do:'温水泡脚 · 安然入眠',dont:'宵夜贪食 · 情绪激动',tip:'三焦通百脉。亥时泡脚安神，放下手机，二十三点前入眠正当时。'}
+];
+const idxOf=h=>Math.floor(((h+1)%24)/2);          // 小时 → 时辰序号
+const pad=n=>String(n).padStart(2,'0');
+
+/* ================= 干支纪年（春节换年） ================= */
+const GAN='甲乙丙丁戊己庚辛壬癸',ZHI='子丑寅卯辰巳午未申酉戌亥',SX='鼠牛虎兔龙蛇马羊猴鸡狗猪';
+const CHUNJIE={2020:'1-25',2021:'2-12',2022:'2-1',2023:'1-22',2024:'2-10',2025:'1-29',2026:'2-17',2027:'2-6',2028:'1-26',2029:'2-13',2030:'2-3',2031:'1-23',2032:'2-11',2033:'1-31',2034:'2-19',2035:'2-8',2036:'1-28',2037:'2-15',2038:'2-4',2039:'1-24',2040:'2-12'};
+function ganzhiYear(y,m,d){
+  const cj=CHUNJIE[y];
+  if(cj){const parts=cj.split('-');const mc=+parts[0],dc=+parts[1];if(m<mc||(m===mc&&d<dc))y-=1;}
+  const i=(y-4)%10,j=(y-4)%12;
+  return GAN[i]+ZHI[j]+SX[j]+'年';
+}
+
+/* ================= 罗盘绘制 ================= */
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('compass');
+function mk(name,attrs,parent){const e=document.createElementNS(NS,name);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e;}
+const rad=a=>(a-90)*Math.PI/180;
+function arcPath(r1,r2,a1,a2){
+  const x1=180+r2*Math.cos(rad(a1)),y1=180+r2*Math.sin(rad(a1));
+  const x2=180+r2*Math.cos(rad(a2)),y2=180+r2*Math.sin(rad(a2));
+  const x3=180+r1*Math.cos(rad(a2)),y3=180+r1*Math.sin(rad(a2));
+  const x4=180+r1*Math.cos(rad(a1)),y4=180+r1*Math.sin(rad(a1));
+  return 'M '+x1.toFixed(2)+' '+y1.toFixed(2)+' A '+r2+' '+r2+' 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' L '+x3.toFixed(2)+' '+y3.toFixed(2)+' A '+r1+' '+r1+' 0 0 0 '+x4.toFixed(2)+' '+y4.toFixed(2)+' Z';
+}
+const defs=mk('defs',{});
+defs.innerHTML='<radialGradient id="gCenter" cx="50%" cy="42%" r="70%"><stop offset="0%" stop-color="#1a2f42"/><stop offset="100%" stop-color="#0c1824"/></radialGradient>'
+  +'<linearGradient id="gSector" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(240,220,175,.52)"/><stop offset="100%" stop-color="rgba(201,167,104,.24)"/></linearGradient>'
+  +'<linearGradient id="gNeedle" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f2e2bd"/><stop offset="100%" stop-color="rgba(217,185,138,.1)"/></linearGradient>'
+  +'<filter id="fGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+/* 外环装饰与刻度 */
+mk('circle',{cx:180,cy:180,r:177,fill:'none',stroke:'rgba(217,185,138,.28)','stroke-width':.8});
+mk('circle',{cx:180,cy:180,r:88,fill:'none',stroke:'rgba(217,185,138,.18)','stroke-width':.7});
+for(let i=0;i<24;i++){
+  const main=i%6===0,a=i*15,r1=main?166:170,r2=175;
+  mk('line',{x1:180+r1*Math.cos(rad(a)),y1:180+r1*Math.sin(rad(a)),x2:180+r2*Math.cos(rad(a)),y2:180+r2*Math.sin(rad(a)),stroke:main?'rgba(217,185,138,.55)':'rgba(217,185,138,.22)','stroke-width':main?1:.6});
+}
+[0,6,12,18].forEach(function(hh){
+  const a=hh/24*360+180;
+  mk('text',{x:180+107*Math.cos(rad(a)),y:180+107*Math.sin(rad(a))+4,'text-anchor':'middle','font-size':11,fill:'rgba(217,185,138,.5)'}).textContent=hh;
+});
+/* 十二时辰扇区 + 地支字 */
+const sectorEls=[];
+for(let i=0;i<12;i++){
+  sectorEls.push(mk('path',{d:arcPath(130,163,i*30+165,i*30+195),'class':'sector'}));
+}
+const dzTexts=[];
+for(let i=0;i<12;i++){
+  const a=i*30+180;
+  mk('line',{x1:180+130*Math.cos(rad(a)),y1:180+130*Math.sin(rad(a)),x2:180+163*Math.cos(rad(a)),y2:180+163*Math.sin(rad(a)),stroke:'rgba(217,185,138,.25)','stroke-width':.6});
+  const t=mk('text',{x:180,y:34,'text-anchor':'middle','font-size':24,fill:'#c9ad7e',transform:'rotate('+a+',180,180)'});
+  t.textContent=SHICHEN[i].dz;
+  dzTexts.push(t);
+}
+/* 时辰内进度弧：指针划过处留下金色轨迹（仅当前扇区内） */
+function arcLine(r,a1,a2){
+  let span=((a2-a1)%360+360)%360;   /* 归一化，兼容子时跨零点 */
+  if(span<0.03)span=0.03;
+  const b=a1+span;
+  const x1=180+r*Math.cos(rad(a1)),y1=180+r*Math.sin(rad(a1));
+  const x2=180+r*Math.cos(rad(b)),y2=180+r*Math.sin(rad(b));
+  return 'M '+x1.toFixed(2)+' '+y1.toFixed(2)+' A '+r+' '+r+' 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2);
+}
+const prog=mk('path',{d:'',fill:'none',stroke:'rgba(242,226,189,.92)','stroke-width':3.5,'stroke-linecap':'round',filter:'url(#fGlow)',id:'progArc'});
+/* 中心盘 */
+mk('circle',{cx:180,cy:180,r:72,fill:'url(#gCenter)',stroke:'rgba(217,185,138,.5)','stroke-width':1});
+const centerG=mk('g',{'class':'fade-swap',id:'centerG'});
+const curDz=mk('text',{x:180,y:182,'text-anchor':'middle','font-size':56,fill:'#f2e2bd',filter:'url(#fGlow)'},centerG);
+const curAlias=mk('text',{x:180,y:216,'text-anchor':'middle','font-size':14,'letter-spacing':5,fill:'rgba(217,185,138,.85)'},centerG);
+/* 指针（自中心圆边缘指向当前时刻） */
+const needleG=mk('g',{id:'needleG'});
+mk('path',{d:'M 180 46 L 185 78 L 180 108 L 175 78 Z',fill:'url(#gNeedle)',filter:'url(#fGlow)'},needleG);
+mk('circle',{cx:180,cy:46,r:2.6,fill:'#f2e2bd'},needleG);
+
+/* ================= 状态刷新 ================= */
+function $(id){return document.getElementById(id);}
+const els={time:$('timeText'),sec:$('secText'),date:$('dateLine'),next:$('nextText'),
+  meridian:$('meridianText'),five:$('fiveText'),motto:$('mottoText'),do:$('doText'),dont:$('dontText'),tip:$('tipText'),
+  wxDot:$('wx_dot'),card:$('infoCard')};
+const WEEK='日一二三四五六';
+let lastIdx=-1,lastMin=-1;
+
+function renderShichen(i){
+  const s=SHICHEN[i];
+  curDz.textContent=s.dz;curAlias.textContent=s.alias;
+  els.meridian.textContent=s.meridian;
+  els.five.textContent=s.wx;
+  els.wxDot.style.background=s.color;els.wxDot.style.color=s.color;
+  els.motto.textContent=s.motto;
+  els.do.textContent=s.do;els.dont.textContent=s.dont;
+  els.tip.textContent=s.tip;
+  sectorEls.forEach(function(p,k){p.classList.toggle('active',k===i);});
+  dzTexts.forEach(function(t,k){t.setAttribute('fill',k===i?'#f2e2bd':'#c9ad7e');});
+}
+function switchShichen(i){
+  els.card.classList.add('leaving');centerG.classList.add('leaving');
+  setTimeout(function(){renderShichen(i);els.card.classList.remove('leaving');centerG.classList.remove('leaving');},280);
+}
+function tick(){
+  const n=new Date(),h=n.getHours(),m=n.getMinutes(),s=n.getSeconds();
+  if(m!==lastMin){
+    els.time.textContent=pad(h)+':'+pad(m);
+    els.date.textContent=n.getFullYear()+'年'+(n.getMonth()+1)+'月'+n.getDate()+'日 · 星期'+WEEK[n.getDay()]+' · '+ganzhiYear(n.getFullYear(),n.getMonth()+1,n.getDate());
+    lastMin=m;
+  }
+  els.sec.textContent=pad(s);
+  /* 指针与时辰内进度弧（针过留痕） */
+  const angle=(h+m/60+s/3600)/24*360+180;
+  needleG.style.transform='rotate('+angle+'deg)';
+  const idx=idxOf(h);
+  prog.setAttribute('d',arcLine(130,idx*30+165,angle));
+  /* 时辰切换 */
+  if(idx!==lastIdx){
+    if(lastIdx===-1){renderShichen(idx);}else{switchShichen(idx);}
+    lastIdx=idx;
+  }
+  /* 下一时辰倒计时 */
+  const nx=SHICHEN[(idx+1)%12];
+  const left=((nx.start*60-(h*60+m))+1440)%1440;
+  els.next.textContent=left>=60
+    ?'距 '+nx.dz+'时「'+nx.alias+'」 还有 '+Math.floor(left/60)+'时'+(left%60)+'分'
+    :'距 '+nx.dz+'时「'+nx.alias+'」 还有 '+left+'分';
+}
+tick();
+setInterval(tick,1000);
+
+/* ================= 星野粒子 ================= */
+const cv=document.getElementById('stars'),ctx=cv.getContext('2d');
+let W,H,stars=[],raf=null;
+const DPR=Math.min(window.devicePixelRatio||1,2);
+function resize(){
+  W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const n=Math.min(70,Math.floor(W*H/9000));
+  stars=[];
+  for(let i=0;i<n;i++){
+    stars.push({x:Math.random()*W,y:Math.random()*H,r:.4+Math.random()*1.3,
+      vy:.04+Math.random()*.12,ph:Math.random()*6.28,sp:.4+Math.random()*.9});
+  }
+}
+function drawStars(t){
+  ctx.clearRect(0,0,W,H);
+  for(let i=0;i<stars.length;i++){
+    const st=stars[i];
+    st.y-=st.vy;if(st.y<-4){st.y=H+4;st.x=Math.random()*W;}
+    const a=.18+.5*(.5+.5*Math.sin(t*.001*st.sp+st.ph));
+    ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,6.283);
+    ctx.fillStyle='rgba(232,215,178,'+a.toFixed(3)+')';ctx.fill();
+  }
+  raf=requestAnimationFrame(drawStars);
+}
+resize();addEventListener('resize',resize);
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!reduceMotion){raf=requestAnimationFrame(drawStars);}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'){
+    if(!reduceMotion&&!raf)raf=requestAnimationFrame(drawStars);
+    keepAwake();
+  }else if(raf){cancelAnimationFrame(raf);raf=null;}
+});
+
+/* ================= 屏幕常亮（鸿蒙/安卓 WebView 支持） ================= */
+let wakeLock=null;
+function keepAwake(){
+  try{
+    if('wakeLock' in navigator && navigator.wakeLock){
+      navigator.wakeLock.request('screen').then(function(wl){wakeLock=wl;}).catch(function(){});
+    }
+  }catch(e){/* 静默降级 */}
+}
+keepAwake();
+
+/* ================= 帮助浮层 ================= */
+const overlay=$('helpOverlay');
+$('helpBtn').addEventListener('click',function(){overlay.classList.add('show');});
+$('helpClose').addEventListener('click',function(){overlay.classList.remove('show');});
+overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.classList.remove('show');});
+</script>
+</body>
+</html>

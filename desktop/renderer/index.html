@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>子午流注 · 桌面助手</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 顶部时钟 -->
+  <div id="topline">
+    <span class="t" id="tm">--:--<b>:--</b></span>
+    <span class="d" id="dd"></span>
+    <span id="todoEntry">待办<i id="todoCount"></i></span>
+    <span id="orgEntry">整理桌面</span>
+    <span id="dragEntry">拖入收纳</span>
+  </div>
+
+  <!-- 罗盘背景 -->
+  <div class="compass-wrap" id="compassWrap"></div>
+
+  <!-- 收纳层：北斗七星 + 北极星 + 八方來財 -->
+  <div id="zone">
+    <svg id="lines"></svg>
+  </div>
+
+  <!-- 底部养生卡（虚浮可拖） -->
+  <div id="card">
+    <div class="stamp">流注</div>
+    <span class="mini" id="miniBtn">收起 ▾</span>
+    <div class="cbody">
+      <div class="ch"><span class="dot"></span><b id="meridian">--</b><span class="fivet" id="five">--</span></div>
+      <div class="motto" id="motto"></div>
+      <div class="dd">
+        <div class="ddiv"><b class="ok">宜</b><span id="do"></span></div>
+        <div class="ddiv"><b class="no">忌</b><span id="dont"></span></div>
+      </div>
+      <div class="tip" id="tip"></div>
+    </div>
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+  </div>
+  <div id="next"></div>
+  <div class="foot">子午流注 · 顺时而养</div>
+
+  <!-- 待办面板 -->
+  <div id="todoPanel">
+    <div class="thead">待办清单<span id="todoClose">收起 ×</span></div>
+    <div class="tadd"><input id="todoInput" placeholder="添一件事…" maxlength="40"><button id="todoAdd">添</button></div>
+    <ul id="todoList"></ul>
+    <div id="todoEmpty">暂无待办 · 今日事今日毕</div>
+  </div>
+
+  <!-- 点击预览弹层 -->
+  <div id="pop">
+    <div id="popBox">
+      <div id="popTitle"></div><div id="popSub"></div>
+      <div id="popList"></div><div id="popText"></div>
+      <div class="pbtns"><button id="popOpen">打开文件夹</button><button id="popBtn">关 闭</button></div>
+    </div>
+  </div>
+
+  <!-- 整理桌面面板 -->
+  <div id="organize">
+    <div id="orgBox">
+      <div class="ohead">整理桌面<span id="orgClose">收起 ×</span></div>
+      <div id="orgDesc">扫描桌面上散落的文件，按北斗七星归类归档。「此电脑」「回收站」等系统图标不参与整理。</div>
+      <label id="orgLnkRow"><input type="checkbox" id="orgLnk">快捷方式也收入「紫微」收藏（默认保留在桌面）</label>
+      <label id="orgSysRow"><input type="checkbox" id="orgSys">收纳系统图标：「此电脑」「回收站」收进紫微弹层，桌面不再显示<span id="orgSysNote"></span></label>
+      <div id="orgList"></div>
+      <div id="orgEmpty">桌面很干净 · 无需整理</div>
+      <div class="obtns">
+        <button id="orgRun">执 行 整 理</button>
+        <button id="orgUndo">撤销上次整理</button>
+        <span id="orgMsg"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="scatterLayer"></div>
+  <div id="dragBar">收纳中 · 点任务栏打开文件夹 → 拖文件到星星 → Esc 退出<span id="dragToast"></span></div>
+  <svg width="0" height="0" style="position:absolute">
+    <defs id="defs"></defs>
+  </svg>
+<script src="app.js"></script>
+<script src="todo.js"></script>
+<script src="desk.js"></script>
+</body>
+</html>
